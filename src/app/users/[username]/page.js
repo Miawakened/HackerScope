@@ -1,7 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getUserProfile } from "../../../lib/hackerNews";
+import {
+  getUserProfile,
+  isValidHackerNewsUsername,
+} from "../../../lib/hackerNews";
 import styles from "./page.module.css";
 import StoryList from "../../../components/StoryList";
 
@@ -39,6 +42,11 @@ export default function UserProfilePage({ params }) {
 
 async function UserProfileContent({ params }) {
   const { username } = await params;
+
+  if (!isValidHackerNewsUsername(username)) {
+    notFound();
+  }
+
   const profile = await getUserProfile(username);
 
   if (!profile) {
@@ -96,12 +104,24 @@ async function UserProfileContent({ params }) {
       <section className={styles.submissionsSection}>
         <h2>Recent stories</h2>
 
+        {profile.failedSubmissionCount > 0 && (
+          <p className={styles.noStories} role="status">
+            Some submissions couldn’t be loaded. Showing the stories that are
+            available.
+          </p>
+        )}
+
+        {profile.missingSubmissionCount > 0 && (
+          <p className={styles.noStories} role="status">
+            Some submitted items are no longer available.
+          </p>
+        )}
+
         {profile.recentStories.length > 0 ? (
           <StoryList stories={profile.recentStories} />
-        ) : (
-          <p className={styles.noStories}>
-            No recent story submissions found.
-          </p>
+        ) : profile.failedSubmissionCount > 0 ||
+          profile.missingSubmissionCount > 0 ? null : (
+          <p className={styles.noStories}>No recent story submissions found.</p>
         )}
       </section>
     </>

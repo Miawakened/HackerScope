@@ -1,30 +1,47 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import CommentList from "../../../components/CommentList";
-import { mockCommentsByStory } from "../../../data/mockComments";
-import { mockStories } from "../../../data/mockStories";
 import {
   getCommentsForStory,
   getStoryById,
+  normalizeStoryId,
 } from "../../../lib/hackerNews";
 import StoryHistoryTracker from "../../../components/StoryHistoryTracker";
 import styles from "./page.module.css";
 import StoryBookmarkButton from "../../../components/StoryBookmarkButton";
+import RelativeTime from "../../../components/RelativeTime";
 
 export default async function StoryPage({ params }) {
   const { id } = await params;
+  const storyId = normalizeStoryId(id);
 
-  const liveStory = await getStoryById(id);
-  const story =
-    liveStory ?? mockStories.find((item) => String(item.id) === id);
+  if (!storyId) {
+    notFound();
+  }
+
+  const story = await getStoryById(storyId);
 
   if (!story) {
     notFound();
   }
 
-  const comments = liveStory
-    ? await getCommentsForStory(id)
-    : mockCommentsByStory[id] ?? [];
+  let commentResult = {
+    comments: [],
+    failedCount: 0,
+    missingCount: 0,
+    unavailable: false,
+  };
+
+  try {
+    commentResult = await getCommentsForStory(storyId);
+  } catch {
+    commentResult = {
+      comments: [],
+      failedCount: 1,
+      missingCount: 0,
+      unavailable: true,
+    };
+  }
 
   return (
     <div className={styles.page}>
@@ -61,7 +78,8 @@ export default async function StoryPage({ params }) {
             story.by
           )}{" "}
           <span>·</span>{" "}
-            {story.timeAgo} <span>·</span> {story.score} points
+            <RelativeTime unixTime={story.time} fallback={story.timeAgo} />{" "}
+            <span>·</span> {story.score} points
           </p>
 
           <a
@@ -75,8 +93,11 @@ export default async function StoryPage({ params }) {
         </article>
 
         <CommentList
-          comments={comments}
+          comments={commentResult.comments}
           commentCount={story.commentCount}
+          failedCount={commentResult.failedCount}
+          missingCount={commentResult.missingCount}
+          unavailable={commentResult.unavailable}
         />
       </main>
     </div>

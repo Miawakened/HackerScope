@@ -22,7 +22,7 @@ const categories = [
   { id: "jobs", label: "Jobs", title: "Jobs" },
 ];
 
-export default function CategoryFeed({ stories }) {
+export default function CategoryFeed({ stories, categoryStatus = {} }) {
   const dispatch = useDispatch();
   const activeCategory = useSelector(selectActiveCategory);
   const query = useSelector(selectSearchQuery);
@@ -38,6 +38,7 @@ export default function CategoryFeed({ stories }) {
   const selectedCategory = categories.find(
     (category) => category.id === activeCategory
   );
+  const activeCategoryStatus = categoryStatus[activeCategory];
   const normalizedQuery = query.trim();
 
   useEffect(() => {
@@ -185,6 +186,26 @@ export default function CategoryFeed({ stories }) {
           </span>
         </div>
 
+        {!normalizedQuery && activeCategoryStatus?.feedFailed && (
+          <p className={styles.emptyState} role="alert">
+            This category couldn’t be loaded. Reload the page to try again.
+          </p>
+        )}
+
+        {!normalizedQuery && activeCategoryStatus?.failedStoryCount > 0 && (
+          <p className={styles.emptyState} role="status">
+            {displayedStories.length > 0
+              ? "Some stories couldn’t be loaded. Showing the stories that are available."
+              : "Stories couldn’t be loaded. Reload the page to try again."}
+          </p>
+        )}
+
+        {!normalizedQuery && activeCategoryStatus?.missingStoryCount > 0 && (
+          <p className={styles.emptyState} role="status">
+            Some stories in this feed are no longer available.
+          </p>
+        )}
+
         {normalizedQuery && searchStatus === "loading" ? (
           <p className={styles.emptyState}>Searching Hacker News…</p>
         ) : normalizedQuery && searchStatus === "error" ? (
@@ -194,11 +215,17 @@ export default function CategoryFeed({ stories }) {
         ) : displayedStories.length > 0 ? (
           <StoryList stories={displayedStories} />
         ) : (
-          <p className={styles.emptyState}>
-            {normalizedQuery
-              ? `No stories match “${normalizedQuery}”. Try another search.`
-              : "There are no stories in this category yet."}
-          </p>
+          normalizedQuery ? (
+            <p className={styles.emptyState}>
+              No stories match “{normalizedQuery}”. Try another search.
+            </p>
+          ) : activeCategoryStatus?.feedFailed ||
+            activeCategoryStatus?.failedStoryCount > 0 ||
+            activeCategoryStatus?.missingStoryCount > 0 ? null : (
+              <p className={styles.emptyState}>
+                There are no stories in this category yet.
+              </p>
+            )
         )}
       </section>
     </div>

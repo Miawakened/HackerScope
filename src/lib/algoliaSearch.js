@@ -1,46 +1,7 @@
 
+import { getSafeExternalUrl } from "./externalUrl";
+
 const ALGOLIA_API_ROOT = "https://hn.algolia.com/api/v1";
-
-function formatTimeAgo(unixTime) {
-  if (!unixTime) {
-    return "time unknown";
-  }
-
-  const secondsAgo = Math.max(
-    0,
-    Math.floor(Date.now() / 1000) - unixTime
-  );
-
-  if (secondsAgo < 60) {
-    return "just now";
-  }
-
-  const minutesAgo = Math.floor(secondsAgo / 60);
-
-  if (minutesAgo < 60) {
-    return `${minutesAgo}m ago`;
-  }
-
-  const hoursAgo = Math.floor(minutesAgo / 60);
-
-  if (hoursAgo < 24) {
-    return `${hoursAgo}h ago`;
-  }
-
-  const daysAgo = Math.floor(hoursAgo / 24);
-
-  if (daysAgo < 30) {
-    return `${daysAgo} ${daysAgo === 1 ? "day" : "days"} ago`;
-  }
-
-  if (daysAgo < 365) {
-    const monthsAgo = Math.max(1, Math.floor(daysAgo / 30.4375));
-    return `${monthsAgo} ${monthsAgo === 1 ? "month" : "months"} ago`;
-  }
-
-  const yearsAgo = Math.floor(daysAgo / 365);
-  return `${yearsAgo} ${yearsAgo === 1 ? "year" : "years"} ago`;
-}
 
 function getDomain(url) {
   if (!url) {
@@ -55,17 +16,17 @@ function getDomain(url) {
 }
 
 function formatSearchHit(hit) {
-  const url =
-    hit.url || `https://news.ycombinator.com/item?id=${hit.objectID}`;
+  const externalUrl = getSafeExternalUrl(hit.url);
+  const url = externalUrl || `https://news.ycombinator.com/item?id=${hit.objectID}`;
 
   return {
     id: hit.objectID,
     title: hit.title || "Untitled story",
     by: hit.author || "unknown",
-    timeAgo: formatTimeAgo(hit.created_at_i),
+    time: hit.created_at_i,
     score: hit.points || 0,
     commentCount: hit.num_comments || 0,
-    domain: getDomain(hit.url),
+    domain: getDomain(externalUrl),
     url,
     categories: ["top"],
   };
@@ -126,5 +87,30 @@ const response = await fetch(`${ALGOLIA_API_ROOT}/${endpoint}?${params}`);
 
   const data = await response.json();
 
-  return (data.hits || []).map(formatSearchHit);
+  if (!data || typeof data !== "object" || !Array.isArray(data.hits)) {
+    throw new Error("Algolia returned an invalid search response.");
+  }
+
+  const hasMalformedHit = data.hits.some(
+    (hit) =>
+      !hit ||
+      typeof hit !== "object" ||
+      Array.isArray(hit) ||
+      typeof hit.objectID !== "string" ||
+      !/^[1-9]\d*$/.test(hit.objectID) ||
+      (hit.title != null && typeof hit.title !== "string") ||
+      (hit.author != null && typeof hit.author !== "string") ||
+      (hit.url != null && typeof hit.url !== "string") ||
+      (hit.created_at_i != null &&
+        (!Number.isSafeInteger(hit.created_at_i) || hit.created_at_i < 0)) ||
+      (hit.points != null && (!Number.isFinite(hit.points) || hit.points < 0)) ||
+      (hit.num_comments != null &&
+        (!Number.isSafeInteger(hit.num_comments) || hit.num_comments < 0))
+  );
+
+  if (hasMalformedHit) {
+    throw new Error("Algolia returned a malformed story result.");
+  }
+
+  return data.hits.map(formatSearchHit);
 }

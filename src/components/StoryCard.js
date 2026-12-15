@@ -8,6 +8,7 @@ import {
   toggleBookmark,
 } from "../lib/features/bookmarks/bookmarksSlice";
 import styles from "./StoryCard.module.css";
+import RelativeTime from "./RelativeTime";
 
 export default function StoryCard({ story }) {
   const dispatch = useDispatch();
@@ -51,7 +52,9 @@ const isBookmarked =
             )}
           </span>
           <span aria-hidden="true">·</span>
-          <span>{story.timeAgo}</span>
+          <span>
+            <RelativeTime unixTime={story.time} fallback={story.timeAgo} />
+          </span>
           <span aria-hidden="true">·</span>
           <span>{story.commentCount} comments</span>
         </p>

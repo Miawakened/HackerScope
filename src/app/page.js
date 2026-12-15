@@ -5,7 +5,7 @@ import Link from "next/link";
 import ThemeToggle from "../components/ThemeToggle";
 
 export default async function Home() {
-  const stories = await getAllCategoryStories(8);
+  const { stories, categoryStatus } = await getAllCategoryStories(8);
 
   return (
     <div className={styles.page}>
@@ -36,7 +36,7 @@ export default async function Home() {
     </header>
 
       <main className={styles.main}>
-        <CategoryFeed stories={stories} />
+        <CategoryFeed stories={stories} categoryStatus={categoryStatus} />
       </main>
     </div>
   );
